@@ -14,7 +14,17 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - run: unzip -q ai_app.zip
+      - name: Unzip
+        run: for z in *.zip; do unzip -q -o "$z"; done
+      - name: Patch known bug
+        run: |
+          python3 - <<'PY'
+          p = "ai_app/lib/services/catalog.dart"
+          s = open(p, encoding="utf-8").read()
+          old = "final auth = j is Map ? j['user_info']?['auth'] : null;"
+          new = "dynamic auth; if (j is Map) { final ui = j['user_info']; if (ui is Map) { auth = ui['auth']; } }"
+          open(p, "w", encoding="utf-8").write(s.replace(old, new))
+          PY
       - run: cd ai_app && chmod +x setup.sh && ./setup.sh && flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
