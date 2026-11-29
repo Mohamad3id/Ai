@@ -1,7 +1,10 @@
 name: Build APK
 on:
   push:
+    branches: [main]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,17 +19,13 @@ jobs:
           channel: stable
       - name: Unzip
         run: for z in *.zip; do unzip -q -o "$z"; done
-      - name: Patch known bug
-        run: |
-          python3 - <<'PY'
-          p = "ai_app/lib/services/catalog.dart"
-          s = open(p, encoding="utf-8").read()
-          old = "final auth = j is Map ? j['user_info']?['auth'] : null;"
-          new = "dynamic auth; if (j is Map) { final ui = j['user_info']; if (ui is Map) { auth = ui['auth']; } }"
-          open(p, "w", encoding="utf-8").write(s.replace(old, new))
-          PY
-      - run: cd ai_app && chmod +x setup.sh && ./setup.sh && flutter build apk --release
-      - uses: actions/upload-artifact@v4
+      - name: Build
+        run: cd ai_app && chmod +x setup.sh && ./setup.sh && flutter build apk --release --build-number=${{ github.run_number }}
+      - name: Rename
+        run: cp ai_app/build/app/outputs/flutter-apk/app-release.apk BayramTvAi.apk
+      - uses: softprops/action-gh-release@v2
         with:
-          name: ai-apk
-          path: ai_app/build/app/outputs/flutter-apk/app-release.apk
+          tag_name: v${{ github.run_number }}
+          name: Bayram Tv Ai v${{ github.run_number }}
+          files: BayramTvAi.apk
+          make_latest: true
