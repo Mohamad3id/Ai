@@ -17,15 +17,29 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      - name: Signing key (created once, kept in the repo)
+        run: |
+          if [ ! -f release.jks ]; then
+            keytool -genkeypair -keystore release.jks -storepass bayram2026 -keypass bayram2026 -alias bayram -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Bayram TV, O=Bayram TV, C=TR"
+            git config user.name "github-actions"
+            git config user.email "actions@github.com"
+            git add release.jks
+            git commit -m "Add signing key"
+            git push
+          fi
       - name: Unzip
         run: for z in *.zip; do unzip -q -o "$z"; done
       - name: Build
-        run: cd ai_app && chmod +x setup.sh && ./setup.sh && flutter build apk --release --build-number=${{ github.run_number }}
-      - name: Rename
-        run: cp ai_app/build/app/outputs/flutter-apk/app-release.apk BayramTvAi.apk
+        run: cd ai_app && chmod +x setup.sh && ./setup.sh && flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --build-number=${{ github.run_number }}
+      - name: Collect
+        run: |
+          cp ai_app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk BayramTvAi-arm64.apk
+          cp ai_app/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk BayramTvAi-arm32.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
           name: Bayram Tv Ai v${{ github.run_number }}
-          files: BayramTvAi.apk
+          files: |
+            BayramTvAi-arm64.apk
+            BayramTvAi-arm32.apk
           make_latest: true
